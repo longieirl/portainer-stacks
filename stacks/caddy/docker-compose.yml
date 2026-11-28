@@ -4,11 +4,17 @@ services:
     container_name: caddy
     restart: unless-stopped
     ports:
-      # Pinned to the LAN IPv4 so Docker binds IPv4 explicitly. With a bare
-      # "443:443" Docker Desktop can come back IPv6-only after a host sleep,
-      # leaving LAN (IPv4) clients reset while localhost still works.
-      - "192.168.1.6:80:80"
-      - "192.168.1.6:443:443"
+      # Explicit 0.0.0.0 = IPv4 wildcard across ALL interfaces (LAN +
+      # Tailscale 100.x + localhost). Two traps this avoids:
+      #   - a bare "443:443" makes Docker bind IPv4 AND IPv6 ([::]); after a
+      #     host sleep the IPv4 half can die, leaving IPv6-only -> LAN resets.
+      #   - pinning a single IP (e.g. 192.168.1.6) drops the Tailscale
+      #     interface, so remote (Tailscale) clients get connection resets.
+      # Writing 0.0.0.0 requests IPv4 only (no IPv6 half to lose) on every
+      # interface. Needs Docker Desktop > Settings > Advanced >
+      # "Allow privileged port forwarding to external machines".
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
     volumes:
       - ${DOCKER_DATA_HOME}/caddy_data:/data
       - ${DOCKER_DATA_HOME}/caddy_config:/config
