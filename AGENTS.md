@@ -55,6 +55,8 @@ Never push directly to `main`. Always work on a branch. PRs required — CODEOWN
 - Never use `privileged: true` unless strictly required and documented why
 - gluetun must be running before deluge, jackett, and qbittorrent (all use `network_mode: container:gluetun`)
 - GitOps-managed stacks have **no compose editor** in Portainer CE UI — compose is locked to git; all changes go through git + PR. To force-redeploy immediately (e.g. after port mapping changes): Stacks → stack name → "Pull and redeploy"
+- caddy must publish ports as `0.0.0.0:80`/`0.0.0.0:443` (IPv4 wildcard) — serves LAN **and** the mini's Tailscale interface. Do **not** use a bare `443:443` (Docker binds IPv4+IPv6 and can come back IPv6-only after a host sleep, breaking LAN) or a single pinned IP like `192.168.1.6:443` (drops Tailscale clients). Requires Docker Desktop → Settings → Advanced → "Allow privileged port forwarding to external machines". See `stacks/caddy/README.md`.
+- Host (macOS mini) **must not sleep** — sleep wedges Docker Desktop networking: Caddy ports flip IPv6-only (LAN resets) and container DNS breaks (`Timeout while contacting DNS servers`, e.g. Home Assistant alerts / Tuya cloud). Keep it awake: `sudo pmset -a sleep 0 womp 1`.
 
 ## Secrets reference
 
