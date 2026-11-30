@@ -19,3 +19,14 @@ updates:
       - "dependencies"
     commit-message:
       prefix: "chore"
+
+  - package-ecosystem: "docker-compose"
+    directories:
+      - "/stacks/*"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels:
+      - "dependencies"
+    commit-message:
+      prefix: "chore"

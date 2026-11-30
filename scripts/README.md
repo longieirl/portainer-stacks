@@ -63,3 +63,55 @@ bash scripts/check-tailscale-ssh.sh
 
 Run on **every** Tailscale device — exposure is per-node, not per-tailnet.
 
+---
+
+## Portainer upgrade — `portainer-check.sh` + `portainer-deploy.sh`
+
+Portainer is version-pinned and **not** GitOps-managed (it manages the other
+stacks, and a GitOps stack cannot cleanly recreate itself). Upgrades use a
+two-stage model: automated detection/staging, manual deployment.
+
+1. **Detect:** Dependabot (`docker-compose` ecosystem) opens a PR bumping the
+   pinned tag in `stacks/portainer/docker-compose.yml`. Review + merge.
+2. **Prepare (`portainer-check.sh`, launchd):** pulls `main`; if the pinned tag
+   differs from the running container, pre-pulls the image and writes a marker
+   at `/tmp/portainer-upgrade-pending`. Never recreates Portainer.
+3. **Deploy (`portainer-deploy.sh`, manual):** recreates Portainer to apply the
+   staged version, with a confirmation prompt. Refuses if nothing is staged.
+
+Merging accepts the version into git; it does not certify the release is safe to
+deploy to the container managing the fleet. Deploy is deliberately human-triggered.
+
+### Install the check job (auto-staging)
+
+The committed file is a template with a placeholder — launchd needs an absolute
+script path, which must not be committed (it would leak the host username when
+this repo is public). Substitute it at install time, from the repo root:
+
+```bash
+sed "s#__SCRIPT_PATH__#$PWD/scripts/portainer-check.sh#" \
+  scripts/net.longie.portainer-check.plist.template \
+  > ~/Library/LaunchAgents/net.longie.portainer-check.plist
+launchctl load ~/Library/LaunchAgents/net.longie.portainer-check.plist
+```
+
+Runs daily at 04:17. Pulls `main` over HTTPS (public repo, read-only) so the
+launchd environment needs no SSH key.
+
+### Deploy a staged upgrade
+
+```bash
+bash scripts/portainer-deploy.sh
+```
+
+### Verify / manage
+
+```bash
+cat /tmp/portainer-upgrade-pending   # staged target version, if any
+tail -f /tmp/portainer-check.log
+tail -f /tmp/portainer-check.err
+
+launchctl unload ~/Library/LaunchAgents/net.longie.portainer-check.plist   # stop
+launchctl load ~/Library/LaunchAgents/net.longie.portainer-check.plist     # start
+```
+
