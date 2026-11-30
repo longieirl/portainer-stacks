@@ -30,3 +30,9 @@ updates:
       - "dependencies"
     commit-message:
       prefix: "chore"
+    ignore:
+      # Postgres major bumps are not a simple image swap — the data dir written
+      # by an older major won't start on a newer one (needs pg_upgrade/dump+restore).
+      # Handle DB majors deliberately, not via auto-PR.
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
