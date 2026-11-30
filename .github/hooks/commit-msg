@@ -1,0 +1,11 @@
+#!/bin/sh
+# Strip any Claude/Anthropic co-author trailer so it never lands in history.
+# Active because core.hooksPath = .github/hooks for this repo.
+f="$1"
+tmp="$(mktemp)"
+grep -viE '^co-authored-by:.*(claude|anthropic)' "$f" > "$tmp"
+if [ -s "$tmp" ]; then
+  mv "$tmp" "$f"
+else
+  rm -f "$tmp"
+fi
