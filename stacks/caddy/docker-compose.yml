@@ -1,6 +1,6 @@
 services:
   caddy:
-    image: slothcroissant/caddy-cloudflaredns:2.11.4
+    image: slothcroissant/caddy-cloudflaredns:2.11.9
     container_name: caddy
     restart: unless-stopped
     ports:
