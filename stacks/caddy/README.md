@@ -25,6 +25,40 @@ Jackett (`192.168.1.6:9117`) and Deluge (`192.168.1.6:8112`) are **not** proxied
 - `proxy_net` — connects Caddy to Sonarr; LAN IP routing for portainer/qbt via gluetun host ports
 - `remote-access` — connects Caddy to n8n container by name; external network, pre-created
 
+## Port binding (LAN + Tailscale) and host requirements
+
+Caddy publishes `0.0.0.0:80` and `0.0.0.0:443` (IPv4 wildcard). **Do not** change these to a bare `443:443` or a single pinned IP:
+
+- **Bare `443:443`** makes Docker bind both IPv4 and IPv6 (`[::]`). After the mini sleeps, Docker Desktop can bring the mapping back **IPv6-only**, so LAN (IPv4) clients get instant TLS/connection resets while `curl https://127.0.0.1` on the host still returns 200. Symptom: every `*.longie.net` LAN service dead; HA (pinned `192.168.1.6:8123`) unaffected.
+- **A single pinned IP** (e.g. `192.168.1.6:443`) serves only the LAN interface and **drops the Tailscale interface** (the mini's `100.x` address), so remote Tailscale clients get connection resets even though LAN works.
+
+`0.0.0.0` requests IPv4 only (no IPv6 half to lose) on every interface — LAN `192.168.1.6`, Tailscale `100.103.88.27`, localhost — which is what both LAN and remote (Tailscale split-DNS → mini Tailscale IP) access need.
+
+### Required Docker Desktop setting (macOS host, not in git)
+
+Binding privileged ports (<1024) on external interfaces requires **Docker Desktop → Settings → Advanced → "Allow privileged port forwarding to external machines"** (enabled). Without it, the caddy container stays stuck in `Created` with `Cannot bind privileged port 443 on <ip>`.
+
+### Host sleep wedges Docker networking
+
+The mini sleeping is the root trigger for a cluster of failures: Caddy ports flip IPv6-only (LAN resets), and container DNS breaks (`Timeout while contacting DNS servers` → HA `homeassistant_alerts` errors, Tuya cloud integration fails). Keep the host awake:
+
+```bash
+sudo pmset -a sleep 0 womp 1
+```
+
+### Diagnosing a "service won't load" report
+
+```bash
+# Caddy healthy locally? (isolates Caddy from the LAN/Tailscale network path)
+curl -sko /dev/null -w "%{http_code}\n" --resolve qbt.longie.net:443:127.0.0.1 https://qbt.longie.net/
+# What is actually listening on 443, and is it IPv4 (not just IPv6)?
+sudo lsof -nP -iTCP:443 -sTCP:LISTEN
+# Over Tailscale, LAN-only hosts resolve to the mini's Tailscale IP — confirm it matches:
+tailscale ip -4
+```
+
+If a qbittorrent URL loads but shows **Unauthorized**, that is qBittorrent host-header validation — add the hostname (e.g. `qbt.longie.net`) under Web UI → Host header validation, or set it to `*`.
+
 ## Required environment variables
 
 Set in Portainer UI → stack → Environment variables (never commit real values):
