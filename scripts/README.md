@@ -92,11 +92,15 @@ this repo is public). Substitute it at install time, from the repo root:
 sed "s#__SCRIPT_PATH__#$PWD/scripts/portainer-check.sh#" \
   scripts/net.longie.portainer-check.plist.template \
   > ~/Library/LaunchAgents/net.longie.portainer-check.plist
-launchctl load ~/Library/LaunchAgents/net.longie.portainer-check.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/net.longie.portainer-check.plist
+launchctl list | grep portainer-check   # confirm loaded
 ```
 
 Runs daily at 04:17. Pulls `main` over HTTPS (public repo, read-only) so the
 launchd environment needs no SSH key.
+
+> Recent macOS (Darwin 25+) rejects the legacy `launchctl load`/`unload` with
+> `Input/output error`. Use `bootstrap`/`bootout` (shown here) instead.
 
 ### Deploy a staged upgrade
 
@@ -111,7 +115,7 @@ cat /tmp/portainer-upgrade-pending   # staged target version, if any
 tail -f /tmp/portainer-check.log
 tail -f /tmp/portainer-check.err
 
-launchctl unload ~/Library/LaunchAgents/net.longie.portainer-check.plist   # stop
-launchctl load ~/Library/LaunchAgents/net.longie.portainer-check.plist     # start
+launchctl bootout gui/$(id -u)/net.longie.portainer-check                  # stop
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/net.longie.portainer-check.plist   # start
 ```
 
