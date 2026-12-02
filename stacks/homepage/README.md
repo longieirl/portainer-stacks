@@ -76,3 +76,4 @@ If a widget shows an error, check:
 - API key is set in Portainer UI for that variable
 - For gluetun-namespaced services: gluetun is running and the port is mapped (see `stacks/gluetun/README.md`)
 - For `host.docker.internal` services: the process is running on the host
+- qBittorrent widget showing `"Unauthorized" is not valid JSON`: qBittorrent host-header validation — see `stacks/qbittorrent/README.md` (Troubleshooting)
