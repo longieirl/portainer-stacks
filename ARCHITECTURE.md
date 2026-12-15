@@ -6,7 +6,7 @@ graph TB
         CF["Cloudflare\nDNS + Access"]
     end
 
-    subgraph HOST["🖥️ macOS Host — 192.168.1.6 (Tailscale: 100.103.88.27)"]
+    subgraph HOST["🖥️ macOS Host — 192.168.1.6"]
         subgraph REMOTE_ACCESS["remote-access network"]
             CADDY["Caddy\nreverse proxy + TLS\nports 80/443"]
             N8N["n8n :5678"]

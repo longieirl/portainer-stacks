@@ -23,3 +23,11 @@ stacks/homepage/config/
 .claude/cache/
 CLAUDE.local.md
 .playwright-mcp/
+
+# Secrets and local artefacts
+*.pem
+*.key
+*.p12
+secrets/
+*.log
+*.bak
