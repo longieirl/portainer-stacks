@@ -112,7 +112,35 @@ configs:
           }
       }
 
+      # Refuse anything that arrived through Cloudflare (tunnel or proxied DNS).
+      # Cloudflare's edge always adds Cf-Ray, and a client cannot strip it, so
+      # this holds without relying on the cloudflared container IP (dynamic).
+      # Docker Desktop NATs all published-port traffic to 192.168.65.1, so
+      # Caddy cannot tell LAN from other direct clients by source IP.
+      # Imported on every site except n8n (fronted by Cloudflare Access).
+      (deny_tunnel) {
+          @cf_edge header Cf-Ray *
+          respond @cf_edge 403
+      }
+
+      # Per-request access log. The global log block above is the runtime
+      # logger only and records no requests. Cookie/Authorization headers are
+      # redacted by Caddy by default.
+      (access_log) {
+          log {
+              output file /data/access.log {
+                  roll_size 10mb
+                  roll_keep 10
+                  roll_keep_for 720h
+              }
+              format json
+          }
+      }
+
       http://n8n.longie.net {
+          import block_scanners
+          import body_limit
+          import access_log
           reverse_proxy n8n:5678 {
               lb_try_duration 90s
               lb_try_interval 2s
@@ -120,9 +148,11 @@ configs:
       }
 
       portainer.longie.net {
+          import deny_tunnel
           import block_scanners
           import security_headers
           import body_limit
+          import access_log
           reverse_proxy 192.168.1.6:9443 {
               header_up Host portainer.longie.net
               header_up Origin https://portainer.longie.net
@@ -133,9 +163,11 @@ configs:
       }
 
       sonarr.longie.net {
+          import deny_tunnel
           import block_scanners
           import security_headers
           import body_limit
+          import access_log
           reverse_proxy sonarr:8989 {
               lb_try_duration 30s
               lb_try_interval 2s
@@ -143,9 +175,11 @@ configs:
       }
 
       qbt.longie.net {
+          import deny_tunnel
           import block_scanners
           import security_headers
           import body_limit
+          import access_log
           # gluetun not on proxy_net; reach via host-published port.
           # keepalive off: avoids reusing stale pooled conns after
           # nightly container recreate (else needs manual caddy restart).
@@ -157,9 +191,11 @@ configs:
       }
 
       prowlarr.longie.net {
+          import deny_tunnel
           import block_scanners
           import security_headers
           import body_limit
+          import access_log
           # Same gluetun host-NAT case as qbt above.
           reverse_proxy 192.168.1.6:9696 {
               transport http {
@@ -169,9 +205,11 @@ configs:
       }
 
       tautulli.longie.net {
+          import deny_tunnel
           import block_scanners
           import security_headers
           import body_limit
+          import access_log
           reverse_proxy tautulli:8181 {
               lb_try_duration 30s
               lb_try_interval 2s
@@ -179,9 +217,11 @@ configs:
       }
 
       seerr.longie.net {
+          import deny_tunnel
           import block_scanners
           import security_headers
           import body_limit
+          import access_log
           reverse_proxy seerr:5055 {
               lb_try_duration 30s
               lb_try_interval 2s
@@ -189,6 +229,10 @@ configs:
       }
 
       http://home.longie.net {
+          import deny_tunnel
+          import block_scanners
+          import body_limit
+          import access_log
           reverse_proxy homepage:3000 {
               lb_try_duration 30s
               lb_try_interval 2s
@@ -196,9 +240,11 @@ configs:
       }
 
       home.longie.net {
+          import deny_tunnel
           import block_scanners
           import security_headers
           import body_limit
+          import access_log
           reverse_proxy homepage:3000 {
               lb_try_duration 30s
               lb_try_interval 2s
@@ -206,9 +252,11 @@ configs:
       }
 
       uptime.longie.net {
+          import deny_tunnel
           import block_scanners
           import security_headers
           import body_limit
+          import access_log
           reverse_proxy uptime-kuma:3001 {
               lb_try_duration 30s
               lb_try_interval 2s
@@ -219,9 +267,11 @@ configs:
       # HA sets its own headers and its CSP can conflict. Caddy auto-handles
       # HA websockets.
       homeassistant.longie.net {
+          import deny_tunnel
           import block_scanners
           import security_headers
           import body_limit
+          import access_log
           reverse_proxy homeassistant:8123 {
               lb_try_duration 30s
               lb_try_interval 2s
@@ -229,11 +279,13 @@ configs:
       }
 
       # Phase 2 only — zigbee2mqtt frontend. 502s until COMPOSE_PROFILES=zigbee
-      # starts the service. Auth enforced by Z2M_AUTH_TOKEN (LAN-only route).
+      # starts the service. Auth enforced by Z2M_AUTH_TOKEN. Not reachable via Cloudflare (deny_tunnel).
       z2m.longie.net {
+          import deny_tunnel
           import block_scanners
           import security_headers
           import body_limit
+          import access_log
           reverse_proxy zigbee2mqtt:8080 {
               lb_try_duration 30s
               lb_try_interval 2s
@@ -246,6 +298,7 @@ configs:
           import block_scanners
           import security_headers
           import body_limit
+          import access_log
           reverse_proxy n8n:5678 {
               lb_try_duration 90s
               lb_try_interval 2s
