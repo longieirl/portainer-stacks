@@ -34,7 +34,7 @@ Branch naming: `type/short-description` (e.g. `fix/gluetun-subnet`, `feat/new-st
 
 If working on a GitHub issue, include the issue ID: `type/123-short-description`
 
-Never push directly to `main`. Always work on a branch. PRs required — CODEOWNERS can self-merge with 0 reviews.
+Never push directly to `main`. Always work on a branch. PRs required — `main` protection needs 1 approving code-owner review. The author cannot approve their own PR, so merge via an admin bypass in the GitHub UI or have another code owner approve.
 
 ## Safety Rules
 
