@@ -18,10 +18,24 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Approve patch and minor updates
+      # n8n is internet-facing and caddy fronts every service: a human reviews those.
+      - name: Check for sensitive stack paths
+        id: paths
+        run: |
+          files=$(gh pr diff "$PR_URL" --name-only)
+          if [ -z "$files" ] || echo "$files" | grep -qE '^stacks/(n8n|caddy)/'; then
+            echo "sensitive=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "sensitive=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Approve patch updates outside n8n and caddy
         if: >-
-          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
-          steps.metadata.outputs.update-type == 'version-update:semver-minor'
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' &&
+          steps.paths.outputs.sensitive == 'false'
         run: gh pr review "$PR_URL" --approve
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
