@@ -12,13 +12,18 @@ stale=$(date -u -d "$today -14 days" +%F)
 shopt -s nullglob
 files=("$dir"/findings-*.json)
 if [ ${#files[@]} -eq 0 ]; then scans='[]'; else scans=$(jq -sc '.' "${files[@]}"); fi
-if [ -s "$alerts" ]; then known=$(cat "$alerts"); else known='[]'; fi
+if [ ! -s "$alerts" ]; then alerts=$(mktemp); echo '[]' > "$alerts"; fi
 
-rows=$(jq -c --argjson a "$known" '
+rows=$(jq -c --slurpfile a "$alerts" '
   [.[] | .label as $l | .image as $i | .findings[] | .id as $id
    | . + {label: $l, image: $i,
-          since: ([$a[] | select(.id == $id and .cat == ("trivy-" + $l)) | .created[0:10]] | min)}]
+          since: ([$a[0][] | select(.id == $id and .cat == ("trivy-" + $l)) | .created[0:10]] | min)}]
   | sort_by(.sev, .label, .id)' <<<"$scans")
+# Keep one noisy image from pushing every other service out of the size-limited issue body.
+cap=40
+capped=$(jq -r --argjson c "$cap" 'group_by(.label) | map(select(length > $c)
+  | "- \(.[0].label): showing \($c) of \(length) findings. See the Security tab for the rest.") | .[]' <<<"$rows")
+rows=$(jq -c --argjson c "$cap" 'group_by(.label) | map(.[:$c]) | add // [] | sort_by(.sev, .label, .id)' <<<"$rows")
 errors=$(jq -r '.[] | select(.error) | "- \(.label) (`\(.image)`): scan failed, check the run log."' <<<"$scans")
 expiring=$(awk -v t="$today" -v s="$soon" \
   '$1 !~ /^#/ && $2 ~ /^exp:/ { d = substr($2, 5); if (d >= t && d <= s) print "| " $1 " | " d " |" }' "$ignore")
@@ -37,6 +42,10 @@ echo "The image scan found HIGH/CRITICAL vulnerabilities that are not in \`.triv
 echo
 echo "Run: $run_url"
 echo
+if [ -n "$capped" ]; then
+  echo "$capped"
+  echo
+fi
 if [ "$fixable" -gt 0 ]; then
   echo "## Fix available ($fixable)"
   echo

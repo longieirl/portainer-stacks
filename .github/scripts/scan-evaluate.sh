@@ -19,44 +19,46 @@ fail_scan() {
 }
 
 [ -s "$head_sarif" ] || fail_scan "$IMAGE"
-head=$(jq -c -f "$here/sarif-summary.jq" "$head_sarif")
-
-new='[]'
+# Findings go through files: large images exceed the argument size limit for --argjson.
+tmp=$(mktemp -d)
+jq -c -f "$here/sarif-summary.jq" "$head_sarif" > "$tmp/head.json"
+echo '[]' > "$tmp/new.json"
 note=""
 if [ "$EVENT_NAME" = "pull_request" ]; then
   if [ -z "$BASE_IMAGE" ]; then
-    new=$head
+    cp "$tmp/head.json" "$tmp/new.json"
     note="New service: every unignored finding must be fixed or ignored with an expiry."
   elif [ "$BASE_IMAGE" = "$IMAGE" ]; then
     note="Image unchanged by this PR: findings are tracked in the security issue, not gated here."
   else
     [ -s "$base_sarif" ] || fail_scan "$BASE_IMAGE"
-    base=$(jq -c -f "$here/sarif-summary.jq" "$base_sarif")
-    new=$(jq -c --argjson b "$base" \
-      'map(. as $h | select(any($b[]; .id == $h.id and .pkg == $h.pkg) | not))' <<<"$head")
+    jq -c -f "$here/sarif-summary.jq" "$base_sarif" > "$tmp/base.json"
+    jq -c --slurpfile b "$tmp/base.json" \
+      'map(. as $h | select(any($b[0][]; .id == $h.id and .pkg == $h.pkg) | not))' "$tmp/head.json" > "$tmp/new.json"
     note="Compared with base image \`$BASE_IMAGE\`: findings marked **new** are regressions."
   fi
 fi
 
-jq -n --arg l "$LABEL" --arg i "$IMAGE" --arg b "$BASE_IMAGE" --argjson f "$head" --argjson n "$new" \
-  '{label: $l, image: $i, base_image: $b, error: false, findings: $f, new: $n}' > "$out"
+jq -n --arg l "$LABEL" --arg i "$IMAGE" --arg b "$BASE_IMAGE" \
+  --slurpfile f "$tmp/head.json" --slurpfile n "$tmp/new.json" \
+  '{label: $l, image: $i, base_image: $b, error: false, findings: $f[0], new: $n[0]}' > "$out"
 
 {
   printf '### %s (%s)\n\n' "$LABEL" "\`$IMAGE\`"
   [ -n "$note" ] && printf '%s\n\n' "$note"
-  if [ "$(jq length <<<"$head")" -eq 0 ]; then
+  if [ "$(jq length "$tmp/head.json")" -eq 0 ]; then
     echo "No unignored HIGH/CRITICAL findings."
   else
     echo '| ID | Severity | Package | Installed | Fixed | |'
     echo '|---|---|---|---|---|---|'
-    jq -r --argjson n "$new" '.[] | . as $h
+    jq -r --slurpfile n "$tmp/new.json" '.[] | . as $h
       | "| \(.id) | \(.sev) | \(.pkg) | \(.ver) | \(if .fix == "" then "none" else .fix end) | \(
-          if any($n[]; .id == $h.id and .pkg == $h.pkg) then "**new**" else "" end) |"' <<<"$head"
+          if any($n[0][]; .id == $h.id and .pkg == $h.pkg) then "**new**" else "" end) |"' "$tmp/head.json"
   fi
   echo
 } >> "$summary"
 
-count=$(jq length <<<"$new")
+count=$(jq length "$tmp/new.json")
 if [ "$count" -gt 0 ]; then
   echo "::error::$IMAGE adds $count unignored HIGH/CRITICAL finding(s). Fix them or add a justified .trivyignore entry with an exp: date."
   exit 1

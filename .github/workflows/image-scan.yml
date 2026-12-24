@@ -27,6 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0  # PR runs diff against the base commit
+          persist-credentials: false
 
       - name: Build scan matrix from compose files
         id: images
@@ -78,6 +79,13 @@ jobs:
               <<<"$matrix")
           fi
 
+          # Labels become file, artifact and SARIF category names.
+          bad=$(jq -r '.[].label | select(test("^[A-Za-z0-9][A-Za-z0-9._-]*$") | not)' <<<"$matrix")
+          if [ -n "$bad" ]; then
+            echo "::error::Unsupported service name(s): $bad. Use letters, digits, '.', '_' or '-'."
+            exit 1
+          fi
+
           dupes=$(jq -r 'group_by(.label) | map(select(length > 1) | .[0].label) | .[]' <<<"$matrix")
           if [ -n "$dupes" ]; then
             echo "::error::Same service name used for different images: $dupes. Labels must be unique per image."
@@ -109,6 +117,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Log in to Docker Hub
         if: env.DOCKERHUB_USERNAME != ''  # secrets are absent on Dependabot and fork PRs

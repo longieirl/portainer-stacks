@@ -10,7 +10,10 @@ permissions:
 jobs:
   approve:
     runs-on: ubuntu-latest
-    if: github.actor == 'dependabot[bot]'
+    # Check the PR author too: github.actor alone is whoever triggered the run.
+    if: >-
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.user.login == 'dependabot[bot]'
     steps:
       - name: Fetch Dependabot metadata
         id: metadata
