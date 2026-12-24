@@ -23,3 +23,5 @@ services:
       - SETUID
       - SETGID
     mem_limit: 512m
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"

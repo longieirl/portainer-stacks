@@ -27,6 +27,8 @@ services:
       - DAC_OVERRIDE
       - FOWNER
     mem_limit: 512m
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
 
   n8n:
     image: docker.n8n.io/n8nio/n8n:stable
@@ -64,6 +66,8 @@ services:
     cap_drop:
       - ALL
     mem_limit: 1g
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
 
 networks:
   n8n_net:
