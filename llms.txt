@@ -9,10 +9,7 @@
 
 ## Stacks
 
-- [gluetun](stacks/gluetun/README.md): WireGuard VPN gateway (Surfshark). Required by deluge, jackett, qbittorrent.
-- [qbittorrent](stacks/qbittorrent/README.md): Torrent client. Routes through gluetun.
-- [deluge](stacks/deluge/docker-compose.yml): Torrent client (alternative). Routes through gluetun.
-- [jackett](stacks/jackett/docker-compose.yml): Torrent indexer proxy. Routes through gluetun.
+- [gluetun](stacks/gluetun/README.md): WireGuard VPN gateway (Surfshark), plus the services that route through it: qbittorrent, deluge, prowlarr, flaresolverr.
 - [sonarr](stacks/sonarr/docker-compose.yml): TV show download automation.
 - [n8n](stacks/n8n/README.md): Workflow automation, backed by Postgres 16.
 - [watchtower](stacks/watchtower/docker-compose.yml): Nightly image auto-updates for all running containers.
@@ -23,4 +20,4 @@
 - All images use `:latest` — Watchtower handles updates
 - Volume paths use `DOCKER_DATA_HOME` and `DOCKER_SHARED_HOME` env vars set in Portainer UI
 - GitOps uses polling (24h interval) — webhooks do not work with a LAN-hosted Portainer instance
-- gluetun must start before deluge, jackett, and qbittorrent
+- Services using `network_mode: container:gluetun` must be in the gluetun stack; `container_name` must be unique across stacks (CI enforced)

@@ -34,6 +34,18 @@ jobs:
       - name: Run actionlint
         uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816  # v2
 
+  compose-guard:
+    name: Compose stack guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # yq (mikefarah v4) is preinstalled on ubuntu-latest runners.
+      - name: Check container names and shared network namespaces
+        run: .github/scripts/compose-guard.sh stacks
+
   secrets-scan:
     name: Secrets scan
     runs-on: ubuntu-latest
