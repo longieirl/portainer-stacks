@@ -1,14 +1,14 @@
 # CVE-2026-127109: promzard code injection (npm CLI bundled in n8nio/n8n:stable at /usr/local/lib/node_modules/npm)
 # Unfixable — no fixed version available upstream
 # Risk: only used by interactive `npm init`, never by the n8n runtime
-# Review by: 2027-03-31
-CVE-2026-127109
+# Expires 2027-03-31: entry stops applying, scan fails, re-review
+CVE-2026-127109 exp:2027-03-31
 
 # CVE-2026-133245: parse5 7.3.0 DoS via malformed surrogates (fix 8.1.1 needs n8n upstream major bump)
 # CVE-2026-145164 / CVE-2026-145165: domutils 2.8.0/3.2.2 DoS (fix 4.1.0 needs n8n upstream bump)
 # Unfixable in n8nio/n8n:stable 3.7.6 and beta 3.8.2 — upstream n8n dependencies
 # Risk: availability-only impact, reachable only via workflows parsing untrusted HTML
-# Review by: 2027-01-31 (n8n is internet-facing; re-check each n8n stable release)
-CVE-2026-133245
-CVE-2026-145164
-CVE-2026-145165
+# Expires 2027-01-31 (n8n is internet-facing; re-check each n8n stable release)
+CVE-2026-133245 exp:2027-01-31
+CVE-2026-145164 exp:2027-01-31
+CVE-2026-145165 exp:2027-01-31
