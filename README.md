@@ -94,7 +94,7 @@ Stacks that also need secrets:
 
 ### 5. Verify end-to-end
 
-- [ ] All 10 stacks running in Portainer: gluetun, deluge, flaresolverr, jackett, qbittorrent, sonarr, n8n, caddy, watchtower, plex
+- [ ] All 9 stacks running in Portainer: gluetun (qbittorrent, deluge, prowlarr, flaresolverr), sonarr, n8n, caddy, watchtower, plex, homepage, homeassistant, uptime-kuma
 - [ ] Each stack shows GitOps source pointing to this repo
 - [ ] Each stack has polling set to 24h
 - [ ] `DOCKER_DATA_HOME` and `DOCKER_SHARED_HOME` set in each stack's Environment Variables tab
@@ -109,7 +109,7 @@ Stacks that also need secrets:
 
 ## Stack dependency order
 
-gluetun **must be running** before starting deluge, jackett, or qbittorrent — all three use `network_mode: container:gluetun`.
+Every service that uses `network_mode: container:gluetun` (qbittorrent, deluge, prowlarr, flaresolverr) is defined in the gluetun stack and waits for gluetun to be healthy via `depends_on`. Never put such a service in another stack: CI (`compose-guard`) rejects it. See `stacks/gluetun/README.md`.
 
 plex (tautulli + overseerr) requires caddy to be running — both containers join `proxy_net` which caddy creates.
 
