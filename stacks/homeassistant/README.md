@@ -154,11 +154,12 @@ docker logs zigbee2mqtt | grep -i "connected to mqtt\|coordinator"
 
 | Service | Tag | Watchtower |
 |---|---|---|
-| `homeassistant` | `:stable` | **excluded** — HA ships monthly breaking changes; upgrade deliberately |
+| `homeassistant` | pinned (e.g. `:2026.12.3`) | **excluded** — HA ships monthly breaking changes; Dependabot PRs each release |
 | `zigbee2mqtt` | `:latest` | **excluded** — ships DB migrations + touches live Zigbee network |
 | `mosquitto` | `:latest` | enabled (repo default; stable broker) |
 
-Upgrade an excluded service via **Pull and redeploy**. This intentionally overrides
+Upgrade `homeassistant` by merging its Dependabot PR (Portainer GitOps redeploys
+within 24h). Upgrade `zigbee2mqtt` via **Pull and redeploy**. This intentionally overrides
 the repo's `:latest` + Watchtower default (same rationale as the `n8n` `stable`
 exception).
 
