@@ -19,8 +19,10 @@ jobs:
         include:
           - image: n8nio/n8n:stable
             label: n8n
-          - image: slothcroissant/caddy-cloudflaredns:2.11.4
+          - image: slothcroissant/caddy-cloudflaredns:2.11.9
             label: caddy
+          - image: postgres:16-alpine
+            label: postgres
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -40,10 +42,12 @@ jobs:
           format: sarif
           output: trivy-${{ matrix.label }}.sarif
           severity: HIGH,CRITICAL
+          limit-severities-for-sarif: true
           exit-code: '1'
           trivyignores: .trivyignore
 
       - name: Upload Trivy SARIF to GitHub Security tab
+        if: always()
         uses: github/codeql-action/upload-sarif@18420e3271f74589575af831a523c833acda327f  # codeql-bundle-v2.26.2
         with:
           sarif_file: trivy-${{ matrix.label }}.sarif
