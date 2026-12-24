@@ -14,3 +14,5 @@ services:
     cap_drop:
       - ALL
     mem_limit: 512m
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"

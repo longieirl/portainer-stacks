@@ -23,6 +23,8 @@ services:
       - SETGID
     mem_limit: 512m
     restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
 
 networks:
   proxy_net:

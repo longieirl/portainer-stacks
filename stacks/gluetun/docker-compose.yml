@@ -41,6 +41,8 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
 
   qbittorrent:
     image: lscr.io/linuxserver/qbittorrent:latest
@@ -69,6 +71,8 @@ services:
       - SETUID
       - SETGID
     mem_limit: 512m
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
 
   deluge:
     image: lscr.io/linuxserver/deluge:latest
@@ -95,3 +99,5 @@ services:
       - SETUID
       - SETGID
     mem_limit: 512m
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"

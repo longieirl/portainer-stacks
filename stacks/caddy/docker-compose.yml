@@ -123,6 +123,19 @@ configs:
           respond @cf_edge 403
       }
 
+      # n8n test/waiting webhooks must stay behind Cloudflare Access. Direct
+      # LAN/Tailscale clients reach Caddy through the published ports, which
+      # Docker Desktop NATs to 192.168.65.x; cloudflared reaches caddy:80 over
+      # proxy_net. remote_ip is the TCP peer, so a client cannot spoof it
+      # (unlike Cf-Ray).
+      (deny_lan_webhook) {
+          @lan_webhook {
+              path /webhook-test* /webhook-waiting*
+              remote_ip 192.168.65.0/24
+          }
+          respond @lan_webhook 403
+      }
+
       # Per-request access log. The global log block above is the runtime
       # logger only and records no requests. Cookie/Authorization headers are
       # redacted by Caddy by default.
@@ -139,6 +152,8 @@ configs:
 
       http://n8n.longie.net {
           import block_scanners
+          import security_headers
+          import deny_lan_webhook
           import body_limit
           import access_log
           reverse_proxy n8n:5678 {
@@ -292,11 +307,15 @@ configs:
           }
       }
 
-      # NOTE: Auth enforced by Cloudflare Access at edge. Caddy only routes.
+      # NOTE: Auth enforced by Cloudflare Access at edge for tunnel traffic.
       # Webhook bypass paths are configured in Access policies, not here.
+      # Tunnel traffic arrives on :80 only, so this block serves LAN/Tailscale
+      # clients, which never pass Access: test/waiting webhooks are denied.
       n8n.longie.net {
           import block_scanners
           import security_headers
+          @lan_webhook path /webhook-test* /webhook-waiting*
+          respond @lan_webhook 403
           import body_limit
           import access_log
           reverse_proxy n8n:5678 {
