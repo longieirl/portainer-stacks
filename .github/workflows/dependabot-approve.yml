@@ -4,7 +4,7 @@ on:
   pull_request
 
 permissions:
-  contents: read
+  contents: write  # gh pr merge --auto
   pull-requests: write
 
 jobs:
@@ -37,6 +37,17 @@ jobs:
           steps.metadata.outputs.update-type == 'version-update:semver-patch' &&
           steps.paths.outputs.sensitive == 'false'
         run: gh pr review "$PR_URL" --approve
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Merges only once every required check passes (including "Image scan gate")
+      # and the code-owner review requirement is met.
+      - name: Enable auto-merge for approved patch updates
+        if: >-
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' &&
+          steps.paths.outputs.sensitive == 'false'
+        run: gh pr merge "$PR_URL" --auto --squash
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

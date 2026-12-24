@@ -4,12 +4,15 @@ on:
   schedule:
     - cron: '0 6 * * 1'  # weekly Monday 6am UTC
   workflow_dispatch:
-  pull_request:
+  push:
+    branches: [main]
     paths:
       - 'stacks/*/docker-compose.yml'
       - '.trivyignore'
       - '.github/workflows/image-scan.yml'
-      - '.github/scripts/sarif-summary.jq'
+      - '.github/scripts/**'
+  # No paths filter: "Image scan gate" is a required check, so it must report on every PR.
+  pull_request:
 
 permissions:
   contents: read
@@ -36,24 +39,43 @@ jobs:
           # On PRs scan only changed stacks, unless the scan config itself changed.
           if [ "$EVENT_NAME" = "pull_request" ]; then
             changed=$(git diff --name-only "$BASE_SHA"...HEAD)
-            config='^(\.trivyignore|\.github/workflows/image-scan\.yml|\.github/scripts/sarif-summary\.jq)$'
+            config='^(\.trivyignore|\.github/workflows/image-scan\.yml|\.github/scripts/.*)$'
             if ! grep -qE "$config" <<<"$changed"; then
               files=$(grep -E '^stacks/[^/]+/docker-compose\.yml$' <<<"$changed" \
                 | while read -r f; do [ -f "$f" ] && echo "$f"; done || true)
             fi
           fi
 
+          # Label = compose service name (also the code scanning category).
+          # docker.n8n.io proxies Docker Hub but the Docker Hub login does not cover it,
+          # so scan n8nio/n8n (same image) directly.
+          images() {
+            yq -o=json '[.services | to_entries[] | {"label": .key, "image": .value.image}]' "$@" \
+              | jq -sc 'add // []
+                  | map(select(.image != null) | .image |= sub("^docker\\.n8n\\.io/"; ""))
+                  | unique_by(.image) | sort_by(.label)'
+          }
+
           if [ -z "$files" ]; then
             matrix='[]'
           else
-            # Label = compose service name (also the code scanning category).
-            # docker.n8n.io proxies Docker Hub but the Docker Hub login does not cover it,
-            # so scan n8nio/n8n (same image) directly.
             # shellcheck disable=SC2086
-            matrix=$(yq -o=json '[.services | to_entries[] | {"label": .key, "image": .value.image}]' $files \
-              | jq -sc 'add
-                  | map(select(.image != null) | .image |= sub("^docker\\.n8n\\.io/"; ""))
-                  | unique_by(.image) | sort_by(.label)')
+            matrix=$(images $files)
+            # On PRs, pair each service with its image on the base commit ("" = new service).
+            base='[]'
+            if [ "$EVENT_NAME" = "pull_request" ]; then
+              mkdir -p "$RUNNER_TEMP/base"
+              for f in $files; do
+                out="$RUNNER_TEMP/base/$(cut -d/ -f2 <<<"$f").yml"
+                git show "$BASE_SHA:$f" > "$out" 2>/dev/null || rm -f "$out"
+              done
+              basefiles=$(find "$RUNNER_TEMP/base" -name '*.yml')
+              # shellcheck disable=SC2086
+              [ -n "$basefiles" ] && base=$(images $basefiles)
+            fi
+            matrix=$(jq -c --argjson b "$base" \
+              'map(.label as $l | . + {base_image: ([$b[] | select(.label == $l) | .image][0] // "")})' \
+              <<<"$matrix")
           fi
 
           dupes=$(jq -r 'group_by(.label) | map(select(length > 1) | .[0].label) | .[]' <<<"$matrix")
@@ -65,7 +87,9 @@ jobs:
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           {
             echo "### Images to scan"
-            jq -r 'if length == 0 then "None" else .[] | "- \(.label): `\(.image)`" end' <<<"$matrix"
+            jq -r 'if length == 0 then "None" else .[]
+              | "- \(.label): `\(.image)`\(if .base_image != "" and .base_image != .image
+                  then " (base `\(.base_image)`)" else "" end)" end' <<<"$matrix"
           } >> "$GITHUB_STEP_SUMMARY"
 
   scan:
@@ -93,6 +117,7 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      # Findings never fail this step: the evaluate step decides (regressions on PRs only).
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         env:
@@ -103,37 +128,34 @@ jobs:
           output: trivy-${{ matrix.label }}.sarif
           severity: HIGH,CRITICAL
           limit-severities-for-sarif: true
-          exit-code: '1'
+          exit-code: '0'
           trivyignores: .trivyignore
 
-      - name: Summarise findings
+      - name: Scan base image for comparison
+        if: >-
+          github.event_name == 'pull_request'
+          && matrix.base_image != '' && matrix.base_image != matrix.image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        env:
+          TRIVY_IMAGE_SRC: remote
+        with:
+          image-ref: ${{ matrix.base_image }}
+          format: sarif
+          output: trivy-base-${{ matrix.label }}.sarif
+          severity: HIGH,CRITICAL
+          limit-severities-for-sarif: true
+          exit-code: '0'
+          trivyignores: .trivyignore
+          skip-setup-trivy: true
+
+      - name: Evaluate findings
         if: always()
         env:
           LABEL: ${{ matrix.label }}
           IMAGE: ${{ matrix.image }}
-        run: |
-          sarif="trivy-${LABEL}.sarif"
-          out="findings-${LABEL}.md"
-          if [ ! -s "$sarif" ]; then
-            printf '### %s (%s)\n\nScan failed before producing results. Check the job log.\n\n' \
-              "$LABEL" "\`$IMAGE\`" > "$out"
-          else
-            rows=$(jq -r -f .github/scripts/sarif-summary.jq "$sarif")
-            if [ -n "$rows" ]; then
-              {
-                printf '### %s (%s)\n\n' "$LABEL" "\`$IMAGE\`"
-                echo '| ID | Severity | Package | Installed | Fixed |'
-                echo '|---|---|---|---|---|'
-                echo "$rows"
-                echo
-              } > "$out"
-            fi
-          fi
-          if [ -f "$out" ]; then
-            cat "$out" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "### ${LABEL}: no unignored HIGH/CRITICAL findings" >> "$GITHUB_STEP_SUMMARY"
-          fi
+          BASE_IMAGE: ${{ matrix.base_image }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: .github/scripts/scan-evaluate.sh
 
       - name: Upload Trivy SARIF to GitHub Security tab
         if: always() && github.event_name != 'pull_request'
@@ -147,9 +169,28 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: findings-${{ matrix.label }}
-          path: findings-${{ matrix.label }}.md
+          path: findings-${{ matrix.label }}.json
           if-no-files-found: ignore
           retention-days: 7
+
+  # Single required check for branch protection, independent of the matrix size.
+  gate:
+    name: Image scan gate
+    needs: [discover, scan]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check scan results
+        env:
+          DISCOVER: ${{ needs.discover.result }}
+          SCAN: ${{ needs.scan.result }}
+        run: |
+          echo "discover: $DISCOVER, scan: $SCAN"
+          [ "$DISCOVER" = success ] || { echo "::error::Image discovery failed"; exit 1; }
+          case "$SCAN" in
+            success|skipped) ;;
+            *) echo "::error::One or more image scans failed. See the Trivy scan jobs."; exit 1 ;;
+          esac
 
   report:
     name: Update security issue
@@ -159,8 +200,14 @@ jobs:
       && github.ref == 'refs/heads/main' && needs.discover.result == 'success'
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       issues: write
+      security-events: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Download findings
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
@@ -178,26 +225,20 @@ jobs:
           issue=$(gh issue list --state open --label security --search "\"$title\" in:title" --json number,title \
             --jq "map(select(.title == \"$title\")) | .[0].number // empty")
 
-          shopt -s nullglob
-          files=(findings/*.md)
+          # First-seen dates for the "Open since" column. Best effort: an API error leaves it blank.
+          gh api --paginate "repos/$GH_REPO/code-scanning/alerts?state=open&tool_name=Trivy&per_page=100" \
+            --jq '.[] | {id: .rule.id, cat: (.most_recent_instance.category | rtrimstr("/")), created: .created_at}' \
+            2>/dev/null | jq -s '.' > alerts.json || echo '[]' > alerts.json
 
-          if [ ${#files[@]} -eq 0 ]; then
+          .github/scripts/scan-report.sh findings .trivyignore alerts.json "$RUN_URL" > full.md
+          head -c 60000 full.md > body.md  # issue body limit is 65536 chars
+
+          if [ ! -s body.md ]; then
             if [ -n "$issue" ]; then
-              gh issue close "$issue" --comment "No unignored HIGH/CRITICAL findings in $RUN_URL. Closing."
+              gh issue close "$issue" --comment "Nothing left to act on in $RUN_URL. Closing."
             fi
             exit 0
           fi
-
-          {
-            echo "The image scan found HIGH/CRITICAL vulnerabilities that are not in \`.trivyignore\`."
-            echo
-            echo "Run: $RUN_URL"
-            echo
-            echo "To resolve: update the image, or add a justified \`.trivyignore\` entry"
-            echo "with an \`exp:YYYY-MM-DD\` expiry."
-            echo
-            cat "${files[@]}"
-          } | head -c 60000 > body.md  # issue body limit is 65536 chars
 
           if [ -z "$issue" ]; then
             gh issue create --title "$title" --label security --body-file body.md
