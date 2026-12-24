@@ -63,10 +63,13 @@ jobs:
             # shellcheck disable=SC2086
             matrix=$(images $files)
             # On PRs, pair each service with its image on the base commit ("" = new service).
+            # Read every base stack, not only the changed ones, so a service moved
+            # between stacks is compared with its old image instead of treated as new.
             base='[]'
             if [ "$EVENT_NAME" = "pull_request" ]; then
               mkdir -p "$RUNNER_TEMP/base"
-              for f in $files; do
+              for f in $(git ls-tree -r --name-only "$BASE_SHA" -- stacks \
+                  | grep -E '^stacks/[^/]+/docker-compose\.yml$' || true); do
                 out="$RUNNER_TEMP/base/$(cut -d/ -f2 <<<"$f").yml"
                 git show "$BASE_SHA:$f" > "$out" 2>/dev/null || rm -f "$out"
               done
