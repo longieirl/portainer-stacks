@@ -16,7 +16,7 @@
 
 services:
   homeassistant:
-    image: ghcr.io/home-assistant/home-assistant:stable
+    image: ghcr.io/home-assistant/home-assistant:2026.12.3
     container_name: homeassistant
     restart: unless-stopped
     environment:
@@ -35,8 +35,9 @@ services:
     mem_limit: 2g
     # HA Container runs its own s6 init as root; aggressive cap_drop can break
     # boot, so it is intentionally omitted here.
-    # :stable is pinned-by-intent + Watchtower-excluded (HA ships monthly
-    # breaking changes). Upgrade deliberately via Portainer "Pull and redeploy".
+    # Pinned to an exact version + Watchtower-excluded (HA ships monthly
+    # breaking changes). Dependabot opens a PR per new release; patch bumps are
+    # auto-approved, monthly (YYYY.MM.0) bumps need a human to read release notes.
     labels:
       - "com.centurylinklabs.watchtower.enable=false"
 
