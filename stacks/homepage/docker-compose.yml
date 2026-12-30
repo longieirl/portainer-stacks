@@ -94,6 +94,10 @@ configs:
                 url: http://sonarr:8989
                 key: "{{HOMEPAGE_VAR_SONARR_API_KEY}}"
                 fields: ["wanted", "queued", "series"]
+          - Books:
+              href: https://books.longie.net
+              description: Ebook library (Calibre-Web-Automated)
+              icon: calibre-web.png
 
       - Downloads:
           - qBittorrent:
@@ -122,6 +126,10 @@ configs:
                 url: http://192.168.1.6:9696
                 key: "{{HOMEPAGE_VAR_PROWLARR_API_KEY}}"
                 fields: ["enabledIndexers", "numberOfGrabs", "numberOfFailGrabs"]
+          - Shelfmark:
+              href: https://shelfmark.longie.net
+              description: Ebook search and download
+              icon: mdi-book-search
 
       - Infrastructure:
           - Portainer:
