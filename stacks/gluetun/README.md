@@ -8,7 +8,8 @@ WireGuard VPN gateway, plus every service that routes through it. Portainer stac
 | qbittorrent | Torrent client | `https://qbt.longie.net` (Caddy) or `http://192.168.1.6:8080` |
 | deluge | Torrent client | `http://192.168.1.6:8112` (LAN direct only) |
 | prowlarr | Indexer manager, syncs indexers to Sonarr | `https://prowlarr.longie.net` (Caddy) or `http://192.168.1.6:9696` |
-| flaresolverr | Cloudflare bypass proxy for Prowlarr | `localhost:8191` inside the namespace only |
+| shelfmark | Ebook search and download, writes to CWA ingest | `https://shelfmark.longie.net` (Caddy) or `http://192.168.1.6:8084` |
+| flaresolverr | Cloudflare bypass proxy for Prowlarr and Shelfmark | `localhost:8191` inside the namespace only |
 
 ## Why one stack
 
@@ -33,6 +34,8 @@ Browser      → Caddy :443 → 192.168.1.6:8080 → qbittorrent
 Browser      → Caddy :443 → 192.168.1.6:9696 → prowlarr
 Sonarr sync  → 192.168.1.6:9696 → prowlarr
 Prowlarr     → localhost:8191 → flaresolverr
+Shelfmark    → localhost:8191 → flaresolverr
+Shelfmark    → localhost:8080 → qbittorrent
 ```
 
 ### Current port mappings
@@ -42,6 +45,7 @@ Prowlarr     → localhost:8191 → flaresolverr
 | 8080 | qBittorrent WebUI | Homepage widget, Caddy (qbt.longie.net), LAN direct |
 | 8112 | Deluge WebUI | Homepage widget, LAN direct |
 | 9696 | Prowlarr WebUI | Homepage widget, Caddy (prowlarr.longie.net), Sonarr sync |
+| 8084 | Shelfmark WebUI | Caddy (shelfmark.longie.net), LAN direct |
 
 ### Adding a new VPN-routed service
 

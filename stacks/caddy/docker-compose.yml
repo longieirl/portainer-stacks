@@ -219,6 +219,32 @@ configs:
           }
       }
 
+      shelfmark.longie.net {
+          import deny_tunnel
+          import block_scanners
+          import security_headers
+          import body_limit
+          import access_log
+          # Same gluetun host-NAT case as qbt above.
+          reverse_proxy 192.168.1.6:8084 {
+              transport http {
+                  keepalive off
+              }
+          }
+      }
+
+      books.longie.net {
+          import deny_tunnel
+          import block_scanners
+          import security_headers
+          import body_limit
+          import access_log
+          reverse_proxy calibre-web-automated:8083 {
+              lb_try_duration 30s
+              lb_try_interval 2s
+          }
+      }
+
       tautulli.longie.net {
           import deny_tunnel
           import block_scanners
